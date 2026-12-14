@@ -2,9 +2,11 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
 ### Behavior changes
 
-- `sim release` closes every Safari tab of the simulator before it ends the turn, through Safari's own Close All Tabs (AXe, the configuration's `"axe"`), so the next agent starts with Safari's empty start page. Agents' tabs used to pile up on the shared simulator: `tab close` runs `window.close()`, which Safari refuses for a tab that `sim up --url` opened once it navigated. The step runs only in a turn that the owner still holds, touches only Safari's native controls, stops at an alert, a sheet or an unexpected screen, and never fails the release: the result adds `closed N Safari tab(s)`, or one line saying why the tabs stayed open. A release now takes about 16 to 20 s when a page is in front (see [simulator.md](docs/simulator.md)).
+- `sim release` closes every Safari tab of the simulator before it ends the turn, through Safari's own Close All Tabs (AXe, the configuration's `"axe"`), so the next agent starts with Safari's empty start page. Agents' tabs used to pile up on the shared simulator: `tab close` runs `window.close()`, which Safari refuses for a tab that `sim up --url` opened once it navigated. The step runs only in a turn that the owner still holds, touches only Safari's native controls, stops at an alert, a sheet or an unexpected screen, and never fails the release: the result adds `closed N Safari tab(s)`, or one line saying why the tabs stayed open. The step gets at most 25 s within the command's deadline; a live run on iOS 26.5 took 19 s from a page and 10 s from the tab overview (see [simulator.md](docs/simulator.md)).
 
 ### Fixes
 
