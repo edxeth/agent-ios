@@ -164,6 +164,8 @@ type fakeMac struct {
 	quits     int    // keyboard switches that quit the app
 	watch     bool   // a watchOS simulator is booted
 	opened    func() // runs when simctl opens a URL (a tab appears)
+	// axeRun answers the axe calls when set (after they are recorded).
+	axeRun func(ctx context.Context, script string) ([]byte, error)
 }
 
 func (f *fakeMac) run(ctx context.Context, name string, args ...string) ([]byte, error) {
@@ -248,6 +250,9 @@ func (f *fakeMac) run(ctx context.Context, name string, args ...string) ([]byte,
 		return []byte(sim + "\n" + mac + "\n"), nil
 	case strings.HasPrefix(script, "'/opt/axe dir/axe' "):
 		f.axe = append(f.axe, script)
+		if f.axeRun != nil {
+			return f.axeRun(ctx, script)
+		}
 		if strings.Contains(script, "describe-ui") {
 			return f.ui, nil
 		}

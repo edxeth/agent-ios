@@ -17,7 +17,7 @@ A lease binds one page to one session. It carries an **epoch**, a number that in
 - The first page command of a session takes the lease on its page.
 - A command of another session on a leased page fails at once with: `page "<title>" is leased by session "<name>" since <time> (last command <age> ago); use --session <name>, wait, or run 'agent-ios lease break <page>'` (exit 4).
 - `--wait-lease <duration>` waits for the lease inside the command deadline.
-- A lease ends with `close` or `session release` (this session only), after 5 minutes without commands and captures (idle expiry), or with `lease break <page>`.
+- A lease ends with `close` or `session release` (this session only), after 5 minutes without commands and captures (idle expiry), or with `lease break <page>`. A lease on a tab that has closed (by hand, by `tab close`, or by `sim release` on the simulator) ends at `close`, `session release` or `sim release` without its page-side cleanup, which a closed page cannot take, instead of failing the command.
 - The end of a lease runs the cleanup of the session's state on the page: interception and paused requests are continued, breakpoints removed and the debugger resumed, overrides and init scripts removed, dialog overrides restored, overlays removed. The release does **not** undo what the page did: it does not restore authentication state, and it does not undo submitted forms or transactions.
 - `lease break` ends another session's lease. Use it only for a session that you own or that has clearly ended.
 

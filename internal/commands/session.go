@@ -77,7 +77,7 @@ func closeSession(ctx context.Context, env Env, in Input) (Result, error) {
 		return Result{}, err
 	}
 	revokeCDP(env, in.Global.Session)
-	n, err := m.ReleaseSession(ctx, in.Global.Session)
+	n, err := releaseSession(ctx, m, in.Global.Session)
 	if err != nil {
 		return Result{}, fmt.Errorf("releasing session %q: %w", in.Global.Session, err)
 	}

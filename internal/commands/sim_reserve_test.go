@@ -212,6 +212,9 @@ func TestSimReleaseClosesTheSession(t *testing.T) {
 	if _, err := runIn(t, m, "a", "eval", "--page", "t1", "1+1"); err != nil {
 		t.Fatal(err)
 	}
+	// a holds a turn, so sim release closes Safari's tabs: through the
+	// fake, never the simulator of this host's configuration.
+	fakeCloseAllTabs(t, func(context.Context) (int, error) { return 0, nil })
 	release := func(session string) (Result, error) {
 		inv, err := Parse([]string{"sim", "release"}, func(string) string { return "" })
 		if err != nil {

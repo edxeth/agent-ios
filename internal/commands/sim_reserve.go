@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/edxeth/agent-ios/internal/core"
+	"github.com/edxeth/agent-ios/internal/logsafe"
+	"github.com/edxeth/agent-ios/internal/sim"
 )
 
 // Taking turns on the simulator. Several agents share one simulator, and
@@ -73,8 +75,8 @@ func init() {
 	})
 	Register(&Command{
 		Name: "sim release", Timeout: 30 * time.Second,
-		Summary: "End your turn on the simulator: close this session (release its page leases, as close does) and release the owner's reservation of the simulator. " +
-			"Close your own tab first (tab close; when Safari refuses, release anyway). Releasing no reservation is not an error; another owner's is refused.",
+		Summary: "End your turn on the simulator: close this session (release its page leases, as close does), close every Safari tab of the simulator through Safari's own Close All Tabs (AXe; in a turn that the owner still holds), and release the owner's reservation of the simulator. " +
+			"When the tabs cannot be closed (no axe in the configuration, an alert in front, " + simReleaseTabsWait.String() + " passed), it says so in one line and releases anyway. Releasing no reservation is not an error; another owner's is refused.",
 		Flags: []Flag{owner},
 		Run: func(ctx context.Context, env Env, in Input) (Result, error) {
 			rs, err := reservationsOf(env)
@@ -94,19 +96,110 @@ func init() {
 				return Result{}, &core.CodedError{Code: ExitReservation, Err: fmt.Errorf("%w: the simulator is reserved by %q, not %q", core.ErrReserved, other.Owner, o)}
 			}
 			revokeCDP(env, in.Global.Session)
-			n, err := m.ReleaseSession(ctx, in.Global.Session)
+			n, err := releaseSession(ctx, m, in.Global.Session)
 			if err != nil {
 				return Result{}, fmt.Errorf("closing session %q: %w", in.Global.Session, err)
+			}
+			// The tabs close while the turn is still the owner's: no other
+			// owner acts on the simulator until the release below.
+			tabs, closed := "", 0
+			if mine != nil {
+				tabs, closed = closeSafariTabs(ctx, env, rs, o, mine)
 			}
 			if err := rs.Release(core.SimulatorDevice, o); err != nil {
 				return Result{}, err
 			}
+			text := fmt.Sprintf("Simulator reservation of %q released; session %q closed (%d page lease(s) released).", o, in.Global.Session, n)
+			if tabs != "" {
+				text += "\n" + tabs
+			}
 			return Result{
-				Text: fmt.Sprintf("Simulator reservation of %q released; session %q closed (%d page lease(s) released).", o, in.Global.Session, n),
-				Data: map[string]any{"released": true, "leases": n},
+				Text: text,
+				Data: map[string]any{"released": true, "leases": n, "safariTabsClosed": closed},
 			}, nil
 		},
 	})
+}
+
+// simReleaseTabsWait bounds sim release's closing of Safari's tabs: up to
+// eleven AXe calls, each 1 to 2 s on the Mac (AXe's own start and the
+// simulator's accessibility tree; live run, 2026-12-14: 19 s from a page,
+// 10 s from the tab overview). The closing also leaves the release
+// simReleaseTabsMargin of the command's deadline.
+var simReleaseTabsWait = 25 * time.Second
+
+const simReleaseTabsMargin = 3 * time.Second
+
+// simCloseAllTabs closes every Safari tab of the simulator
+// (sim.Sim.CloseAllTabs) and returns how many Safari closed.
+var simCloseAllTabs = func(ctx context.Context, env Env) (int, error) {
+	s, err := newSim(env)
+	if err != nil {
+		return 0, err
+	}
+	return s.CloseAllTabs(ctx)
+}
+
+// closeSafariTabs closes the simulator's Safari tabs for sim release in
+// owner's turn, within simReleaseTabsWait. It never fails: it returns the
+// line that says what it did ("" when there was no tab to close) and the
+// number of closed tabs.
+func closeSafariTabs(ctx context.Context, env Env, rs *core.Reservations, owner string, turn *core.Reservation) (string, int) {
+	const left = "warning: Safari's tabs stayed open: "
+	// Renewed, the turn (TTL 30s at least) outlasts the closing.
+	if err := simTurnHeld(rs, owner, turn); err != nil {
+		return left + err.Error(), 0
+	}
+	wait := simReleaseTabsWait
+	if dl, ok := ctx.Deadline(); ok {
+		wait = min(wait, time.Until(dl)-simReleaseTabsMargin)
+	}
+	if wait <= 0 {
+		return left + "the command's deadline left no time to close them", 0
+	}
+	ctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	n, err := simCloseAllTabs(ctx, env)
+	switch {
+	case errors.Is(err, sim.ErrNoAXe), errors.Is(err, sim.ErrNoConfig):
+		return "note: Safari's tabs were not closed: " + err.Error(), 0
+	case err != nil && ctx.Err() != nil:
+		took := wait
+		if took >= time.Second {
+			took = took.Round(time.Second)
+		}
+		return left + "closing them took longer than " + took.String() + ": " + err.Error(), 0
+	case err != nil:
+		return left + err.Error(), 0
+	case n == 0:
+		return "", 0
+	}
+	return fmt.Sprintf("closed %d Safari tab(s)", n), n
+}
+
+// releaseSession releases every lease of session with its cleanup, as
+// core.Manager.ReleaseSession does, except that a lease whose page is gone
+// (closedPageGone: its tab closed, by hand or through sim release's Close
+// All Tabs) ends without its page-side cleanup, as tab close treats it: a
+// daemon log line, not an error.
+func releaseSession(ctx context.Context, m *core.Manager, session string) (int, error) {
+	n := 0
+	var firstErr error
+	for _, p := range m.Status() {
+		if p.Session != session {
+			continue
+		}
+		n++
+		err := m.Release(ctx, session, p.Key)
+		if err != nil && (closedPageGone(err) || errors.Is(err, core.ErrNoPage)) {
+			m.Logf("releasing session %s: its lease on a closed page ended without its page-side cleanup: %v", logsafe.ID(session), logsafe.Error(err))
+			err = nil
+		}
+		if err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	return n, firstErr
 }
 
 // simReservation is the data of sim reserve.
