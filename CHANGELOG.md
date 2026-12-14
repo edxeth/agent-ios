@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Behavior changes
+
+- `sim release` closes every Safari tab of the simulator before it ends the turn, through Safari's own Close All Tabs (AXe, the configuration's `"axe"`), so the next agent starts with Safari's empty start page. Agents' tabs used to pile up on the shared simulator: `tab close` runs `window.close()`, which Safari refuses for a tab that `sim up --url` opened once it navigated. The step runs only in a turn that the owner still holds, touches only Safari's native controls, stops at an alert, a sheet or an unexpected screen, and never fails the release: the result adds `closed N Safari tab(s)`, or one line saying why the tabs stayed open. A release now takes about 16 to 20 s when a page is in front (see [simulator.md](docs/simulator.md)).
+
+### Fixes
+
+- `tab close` on a tab that Safari keeps open now says "Safari refused to close tab tN" and states WebKit's rule: a page script may close only a tab that a script opened or a tab with one history entry, so a tab that the user or `sim up --url` opened is refused after one navigation. The message, the help and the docs used to say that only script-opened tabs close, and docs/simulator.md said Safari refused a tab after 40 navigations.
+- `close`, `session release` and `sim release` end a lease on a tab that has closed without its page-side cleanup, as `tab close` does, instead of failing with "connection to page closed" (`sim release` then kept the reservation).
+
 ## [0.2.1] - 2026-11-26
 
 ### Fixes
