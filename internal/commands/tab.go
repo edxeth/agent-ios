@@ -51,7 +51,7 @@ func init() {
 	})
 	Register(&Command{
 		Name:    "tab close",
-		Summary: "Close a tab (default: the current one) with window.close(); works only for tabs that a script opened. In your turn on the simulator, a session that selected no tab must name the tab (exit 5).",
+		Summary: "Close a tab (default: the current one) with window.close(); Safari allows that only for a tab that a script opened or a tab with one history entry. In your turn on the simulator, a session that selected no tab must name the tab (exit 5).",
 		Args:    []Arg{{Name: "id", Help: "tab id (tN) or label; default: the current tab", Page: true}},
 		Output:  OutputText,
 		Run:     runTabClose,
@@ -545,7 +545,7 @@ func runTabClose(ctx context.Context, env Env, in Input) (Result, error) {
 			if lost != nil {
 				return Result{}, fmt.Errorf("tab close: tab %s is still open: %w", name, lost)
 			}
-			return Result{}, fmt.Errorf("tab close: tab %s is still open after window.close(); only tabs that a script opened can be closed", name)
+			return Result{}, fmt.Errorf("tab close: Safari refused to close tab %s: it is still open after window.close(). Safari lets a page script close only a tab that a script opened or a tab with one history entry (a tab that the user or sim up --url opened is refused after one navigation); close this one in Safari by hand", name)
 		}
 		sleepUntil(ctx, time.Now().Add(tabPollEvery))
 	}

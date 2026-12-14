@@ -63,7 +63,7 @@ func TestTabCloseOfAClaimedTabReportsTheLostPage(t *testing.T) {
 				}
 				return
 			}
-			if ExitCodeOf(err) != ExitBusy || !errors.Is(err, core.ErrLost) || !strings.Contains(err.Error(), "--takeover") || strings.Contains(err.Error(), "only tabs that a script opened") {
+			if ExitCodeOf(err) != ExitBusy || !errors.Is(err, core.ErrLost) || !strings.Contains(err.Error(), "--takeover") || strings.Contains(err.Error(), "Safari refused to close") {
 				t.Fatalf("tab close of a claimed tab = %v (exit %d), want the lost-page error (exit %d)", err, ExitCodeOf(err), ExitBusy)
 			}
 		})

@@ -200,7 +200,7 @@ General:
 
 Target and Browser:
 
-- `createTarget` uses `window.open` in the selected page with an emulated user gesture; a popup blocker can stop it. `closeTarget` uses `window.close()`, which works only for tabs that a script opened.
+- `createTarget` uses `window.open` in the selected page with an emulated user gesture; a popup blocker can stop it. `closeTarget` uses `window.close()`, which WebKit allows only for a tab that a script opened or a tab with one history entry.
 - `activateTarget` and `Page.bringToFront` only probe the page: WIP cannot bring a tab to the front.
 - `Browser.grantPermissions` fails: WIP has no permission method; allow permissions on the device.
 

@@ -128,7 +128,7 @@ Global flags (any position): `--session`, `--page`, `--only-tab`, `--timeout`, `
 | [`storage`](#storage) | Read, set or clear localStorage or sessionStorage of the page: storage local [key], storage local set \<key\> \<value\>, storage local clear (same for session). |
 | [`swipe`](#swipe) | Swipe with synthetic touch events; scrolls as a fallback when the page cancels none (swipe up scrolls down). |
 | [`tab`](#tab) | Make a tab (tN or label) this session's current page after a liveness probe; without an id, list the tabs. |
-| [`tab close`](#tab-close) | Close a tab (default: the current one) with window.close(); works only for tabs that a script opened. In your turn on the simulator, a session that selected no tab must name the tab (exit 5). |
+| [`tab close`](#tab-close) | Close a tab (default: the current one) with window.close(); Safari allows that only for a tab that a script opened or a tab with one history entry. In your turn on the simulator, a session that selected no tab must name the tab (exit 5). |
 | [`tab find`](#tab-find) | Print the id of the tab whose page shows exactly this URL (query and fragment included), compared inside the page. It only reads: it navigates and selects nothing. The session keeps the lease of the tab that the command prints, as after any read of that tab, and no lease that only the command used on another tab. Exit 7 when no tab shows the URL; exit 1 when several do or a tab could not be read; exit 6 when the listing hides pages of a device that the caller has not reserved (--device limits the search, and that count, to one device). |
 | [`tab keep`](#tab-keep) | Not available on iOS WebKit: the inspector protocol cannot keep a background tab running, throttle it or freeze it (Chrome's focus emulation and lifecycle freeze); Safari throttles background tabs itself. |
 | [`tab list`](#tab-list) | List the pages of the device as tabs t1, t2, ... with labels; \* marks this session's current tab. |
@@ -1973,7 +1973,7 @@ Make a tab (tN or label) this session's current page after a liveness probe; wit
 agent-ios tab close [<id>]
 ```
 
-Close a tab (default: the current one) with window.close(); works only for tabs that a script opened. In your turn on the simulator, a session that selected no tab must name the tab (exit 5).
+Close a tab (default: the current one) with window.close(); Safari allows that only for a tab that a script opened or a tab with one history entry. In your turn on the simulator, a session that selected no tab must name the tab (exit 5).
 
 - Page: none
 
